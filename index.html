@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
-  <title>나의 첫 점프러너 게임</title>
+  <title>점프러너 업그레이드</title>
   <style>
     * { margin: 0; padding: 0; box-sizing: border-box; }
     body {
@@ -19,7 +19,7 @@
       user-select: none;
     }
     canvas {
-      background-color: #87CEEB; /* 하늘색 배경 */
+      background-color: #87CEEB;
       border: 3px solid #fff;
       border-radius: 10px;
       max-width: 95vw;
@@ -29,61 +29,95 @@
 </head>
 <body>
   <canvas id="gameCanvas" width="360" height="220"></canvas>
-  <p>화면을 터치하면 점프해요!</p>
+  <p>터치해서 점프! 보라색 새는 가만히 피하세요!</p>
 
   <script>
     const canvas = document.getElementById("gameCanvas");
     const ctx = canvas.getContext("2d");
 
-    // 게임 설정
+    // 게임 상태 변수
     let score = 0;
     let gameOver = false;
     let speed = 4;
+    let spawnTimer = 0;
+
+    // 땅 높이
+    const groundY = 180;
 
     // 주인공(플레이어) 설정
     const player = {
       x: 40,
       y: 150,
-      width: 30,
-      height: 30,
-      color: "#FF5722", // 주황색 캐릭터
+      width: 28,
+      height: 28,
+      color: "#FF5722",
       dy: 0,
-      jumpPower: -10,
-      gravity: 0.55,
+      jumpPower: -10.5,
+      gravity: 0.58,
       isJumping: false
     };
 
-    // 장애물 설정
-    const obstacle = {
-      x: 360,
-      y: 150,
-      width: 20,
-      height: 30,
-      color: "#2E7D32" // 초록색 선인장 느낌
-    };
+    // 여러 장애물을 담을 리스트
+    let obstacles = [];
 
-    // 땅 높이
-    const groundY = 180;
+    // 다양한 장애물 생성 함수
+    function spawnObstacle() {
+      const types = ["normal", "wide", "tall"];
+      // 100점 이상부터는 날아다니는 새도 등장!
+      if (score >= 100) {
+        types.push("bird");
+      }
 
-    // 점프 및 재시작 함수
+      const randomType = types[Math.floor(Math.random() * types.length)];
+      let obs = { x: canvas.width + 10, passed: false };
+
+      if (randomType === "normal") {
+        // 1. 기본 선인장
+        obs.y = groundY - 28;
+        obs.width = 20;
+        obs.height = 28;
+        obs.color = "#2E7D32";
+      } else if (randomType === "wide") {
+        // 2. 가로로 넓은 쌍둥이 선인장
+        obs.y = groundY - 24;
+        obs.width = 42;
+        obs.height = 24;
+        obs.color = "#388E3C";
+      } else if (randomType === "tall") {
+        // 3. 키가 큰 기둥 장애물
+        obs.y = groundY - 44;
+        obs.width = 18;
+        obs.height = 44;
+        obs.color = "#D32F2F";
+      } else if (randomType === "bird") {
+        // 4. 공중을 나는 새 (점프하면 부딪힘!)
+        obs.y = groundY - 56;
+        obs.width = 26;
+        obs.height = 18;
+        obs.color = "#7B1FA2";
+      }
+
+      obstacles.push(obs);
+    }
+
+    // 점프 및 재시작 처리
     function handleAction() {
       if (gameOver) {
-        // 게임 다시 시작
         score = 0;
         speed = 4;
-        obstacle.x = 360;
-        player.y = 150;
+        obstacles = [];
+        spawnTimer = 0;
+        player.y = groundY - player.height;
         player.dy = 0;
+        player.isJumping = false;
         gameOver = false;
         update();
       } else if (!player.isJumping) {
-        // 점프 실행
         player.dy = player.jumpPower;
         player.isJumping = true;
       }
     }
 
-    // 스마트폰 터치 & 키보드 스페이스바 연결
     window.addEventListener("touchstart", (e) => {
       e.preventDefault();
       handleAction();
@@ -93,33 +127,31 @@
       if (e.code === "Space") handleAction();
     });
 
-    // 게임 화면 그리기 및 움직임 계산
+    // 메인 게임 루프
     function update() {
       if (gameOver) {
-        ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+        ctx.fillStyle = "rgba(0, 0, 0, 0.65)";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
         ctx.fillStyle = "#fff";
         ctx.font = "bold 24px sans-serif";
         ctx.textAlign = "center";
         ctx.fillText("게임 오버!", canvas.width / 2, 95);
         ctx.font = "16px sans-serif";
-        ctx.fillText("점수: " + score + "점", canvas.width / 2, 125);
+        ctx.fillText("최종 점수: " + score + "점", canvas.width / 2, 125);
         ctx.fillText("화면을 터치해서 다시 시작", canvas.width / 2, 155);
         return;
       }
 
-      // 화면 지우기
       ctx.clearRect(0, 0, canvas.width, canvas.height);
 
       // 땅 그리기
       ctx.fillStyle = "#8D6E63";
       ctx.fillRect(0, groundY, canvas.width, canvas.height - groundY);
 
-      // 플레이어 중력 적용
+      // 플레이어 물리 계산
       player.dy += player.gravity;
       player.y += player.dy;
 
-      // 땅에 닿았을 때
       if (player.y + player.height >= groundY) {
         player.y = groundY - player.height;
         player.dy = 0;
@@ -130,24 +162,44 @@
       ctx.fillStyle = player.color;
       ctx.fillRect(player.x, player.y, player.width, player.height);
 
-      // 장애물 이동 및 그리기
-      obstacle.x -= speed;
-      if (obstacle.x + obstacle.width < 0) {
-        obstacle.x = canvas.width + Math.random() * 100;
-        score += 10; // 장애물 피할 때마다 10점 추가
-        if (speed < 9) speed += 0.2; // 점점 빨라짐
+      // 장애물 생성 타이머 (랜덤 간격으로 여러 개 등장)
+      spawnTimer--;
+      if (spawnTimer <= 0) {
+        spawnObstacle();
+        // 속도가 빨라질수록 간격 조절, 최소 거리는 보장해서 피할 수 있게 설정
+        const minGap = Math.max(45, 85 - speed * 4);
+        spawnTimer = minGap + Math.floor(Math.random() * 45);
       }
-      ctx.fillStyle = obstacle.color;
-      ctx.fillRect(obstacle.x, obstacle.y, obstacle.width, obstacle.height);
 
-      // 충돌 체크 (부딪혔는지 확인)
-      if (
-        player.x < obstacle.x + obstacle.width &&
-        player.x + player.width > obstacle.x &&
-        player.y < obstacle.y + obstacle.height &&
-        player.y + player.height > obstacle.y
-      ) {
-        gameOver = true;
+      // 모든 장애물 이동 및 그리기
+      for (let i = obstacles.length - 1; i >= 0; i--) {
+        let obs = obstacles[i];
+        obs.x -= speed;
+
+        ctx.fillStyle = obs.color;
+        ctx.fillRect(obs.x, obs.y, obs.width, obs.height);
+
+        // 장애물을 무사히 지나쳤을 때 점수 추가
+        if (!obs.passed && obs.x + obs.width < player.x) {
+          obs.passed = true;
+          score += 10;
+          if (speed < 9.5) speed += 0.15;
+        }
+
+        // 충돌 체크
+        if (
+          player.x < obs.x + obs.width &&
+          player.x + player.width > obs.x &&
+          player.y < obs.y + obs.height &&
+          player.y + player.height > obs.y
+        ) {
+          gameOver = true;
+        }
+
+        // 화면 왼쪽 밖으로 나간 장애물은 메모리에서 삭제 (저사양 폰 최적화!)
+        if (obs.x + obs.width < 0) {
+          obstacles.splice(i, 1);
+        }
       }
 
       // 점수 표시
@@ -159,7 +211,6 @@
       requestAnimationFrame(update);
     }
 
-    // 게임 시작!
     update();
   </script>
 </body>
